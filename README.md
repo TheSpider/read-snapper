@@ -63,6 +63,25 @@ Settings are in the menu-bar icon → **Settings…**. You can also **open ReadS
 - save folder
 - launch at login
 
+## Releasing a notarized DMG
+
+Requires an Apple Developer Program membership. One-time setup:
+
+1. **Developer ID certificate.** In Xcode, go to Settings → Accounts → your team → Manage Certificates → **+** → *Developer ID Application*. This needs the Account Holder role, or Admin with certificate access.
+2. **Notarization credentials.** Create an app-specific password at account.apple.com (Sign-In and Security → App-Specific Passwords), then run:
+   ```sh
+   xcrun notarytool store-credentials ReadSnapper --apple-id <your Apple ID> --team-id <TEAMID>
+   ```
+   This saves the credentials in your keychain under the profile name `ReadSnapper`.
+
+Then, for each release (bump `CFBundleShortVersionString` in `Resources/Info.plist` first):
+
+```sh
+make notarize   # universal build → Developer ID sign (hardened runtime) → DMG → notarize → staple
+```
+
+The result is `build/ReadSnapper-<version>.dmg`. It opens on any Mac (Apple Silicon or Intel, macOS 14+) without Gatekeeper warnings.
+
 ## Project layout
 
 ```
