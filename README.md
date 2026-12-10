@@ -56,7 +56,7 @@ Recording*, then quit and reopen it.
 | Editor | ⌘S | Save PNG (default `~/Pictures/ReadSnapper`) |
 | Editor | Esc / ⌘W | Close |
 
-Settings are in the menu-bar icon → **Settings…**:
+Settings are in the menu-bar icon → **Settings…**. You can also **open ReadSnapper again** (Spotlight, Finder) while it's running, which helps if the icon is hidden behind a MacBook notch:
 - capture shortcut
 - default color and width
 - whether copying closes the editor

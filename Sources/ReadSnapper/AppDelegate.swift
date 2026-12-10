@@ -42,6 +42,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Opening the app again (Spotlight, Finder, Launchpad) shows Settings. This is the
+    /// fallback when the menu-bar icon is hidden, e.g. behind the notch on MacBooks.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showSettings()
+        return false
+    }
+
     @objc private func captureFromMenu() {
         // Let the status menu finish closing so it isn't in the screenshot.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in

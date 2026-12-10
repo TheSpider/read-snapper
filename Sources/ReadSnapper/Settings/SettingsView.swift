@@ -46,6 +46,14 @@ struct SettingsView: View {
                 if let loginError {
                     Text(loginError).font(.caption).foregroundStyle(.red)
                 }
+                LabeledContent("Quit ReadSnapper:") {
+                    Button("Quit") { NSApp.terminate(nil) }
+                }
+            }
+            Section {
+                Text("Tip: if the menu-bar icon is hidden (e.g. behind the MacBook notch), open ReadSnapper again from Spotlight to get back to this window.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
