@@ -1,0 +1,82 @@
+# ReadSnapper
+
+A tiny, fast screenshot tool for macOS (Apple Silicon). It covers the few things
+you actually use from big screenshot suites, and nothing else:
+
+- **Global hotkey** (default **⇧⌘2**) to capture a region.
+- **Drag** a region on a frozen screenshot. Shift makes it a square, Esc cancels.
+- **Fix the region afterwards** if you let go too early. The whole screen is kept, so you can grow it as well as shrink it.
+- **Annotate** in a small editor with **rectangles** or a **pencil**, using 6 colors and 3 line widths, with undo and redo.
+- **Copy** to the clipboard or **save** a PNG.
+
+Native Swift/AppKit with ScreenCaptureKit and no third-party dependencies.
+It lives in the menu bar and uses no CPU when idle.
+
+## Install (build from source)
+
+Requires macOS 14+ on Apple Silicon and Xcode (or the Command Line Tools).
+
+```sh
+git clone <this repo> && cd readsnapper
+make cert      # one time: creates a local "ReadSnapper Dev" signing cert
+make install   # builds, signs, copies to /Applications, launches
+```
+
+`make cert` matters because macOS ties the Screen Recording permission to the
+app's signature. With a stable local certificate you grant the permission once,
+and it survives rebuilds. Without it, `make` falls back to ad-hoc signing, and
+you'd have to re-grant the permission after every build.
+
+On first capture macOS asks for **Screen Recording** permission. Enable
+ReadSnapper in *System Settings → Privacy & Security → Screen & System Audio
+Recording*, then quit and reopen it.
+
+## Using it
+
+| Where | Key | Action |
+|---|---|---|
+| Anywhere | ⇧⌘2 (configurable) | Capture region |
+| Selecting | drag / Shift-drag | Select region / square |
+| Selecting | Esc or right-click | Cancel |
+| Editor | R / P | Rectangle / Pencil tool |
+| Editor | 1–6 | Red, Yellow, Green, Blue, Black, White |
+| Editor | [ / ] | Thinner / thicker line |
+| Editor | Shift-drag | Square rectangle |
+| Editor | click a rectangle's border | Select it (handles appear) |
+| Editor | drag border / handle | Move / resize the selected rectangle (Shift on a corner = square) |
+| Editor | ← → ↑ ↓ (Shift = 10pt) | Nudge the selected rectangle |
+| Editor | color / width / 1–6 / [ ] | Restyle the selected rectangle |
+| Editor | Delete | Delete the selected rectangle |
+| Editor | Esc | Deselect (press again to close) |
+| Editor | C or the crop button | Adjust Region: show the whole frozen screen and drag the region's edges, handles or body, or draw a new region |
+| Adjusting | Return / double-click / C | Apply the new region (undo with ⌘Z) |
+| Adjusting | Esc | Cancel the adjustment |
+| Editor | ⌘Z / ⇧⌘Z | Undo / Redo |
+| Editor | ⌘C or Return | Copy to clipboard (closes the editor by default) |
+| Editor | ⌘S | Save PNG (default `~/Pictures/ReadSnapper`) |
+| Editor | Esc / ⌘W | Close |
+
+Settings are in the menu-bar icon → **Settings…**:
+- capture shortcut
+- default color and width
+- whether copying closes the editor
+- save folder
+- launch at login
+
+## Project layout
+
+```
+Sources/ReadSnapper/
+  AppDelegate.swift          menu-bar item, main menu (key equivalents), editor lifecycle
+  Hotkey.swift               Carbon global hotkey + Shortcut model
+  Prefs.swift                palette, widths, UserDefaults settings
+  Capture/                   ScreenCaptureKit grab, selection overlay, permission flow
+  Editor/                    canvas, annotations, renderer, editor window
+  Output/                    clipboard + PNG saving
+  Settings/                  SwiftUI settings + shortcut recorder
+scripts/                     dev cert + icon generator
+```
+
+## License
+
+MIT. Do whatever you like with it.
