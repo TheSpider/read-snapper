@@ -51,9 +51,7 @@ final class CanvasView: NSView {
 
     private var displayCache: (region: CGRect, image: NSImage)?
 
-    var tool: Tool = .rectangle {
-        didSet { if tool != .rectangle { selectedIndex = nil } }
-    }
+    var tool: Tool = .rectangle
     private(set) var colorIndex = Prefs.colorIndex
     private(set) var widthIndex = Prefs.widthIndex
 
@@ -161,14 +159,21 @@ final class CanvasView: NSView {
     }
 
     private func drawSelection() {
-        guard let i = selectedIndex, let rect = annotations[i].rect else { return }
-        let v = toView(rect)
-        let outline = NSBezierPath(rect: v.insetBy(dx: -0.5, dy: -0.5))
+        guard let i = selectedIndex else { return }
+        let a = annotations[i]
+        let box: NSRect
+        if let rect = a.rect {
+            box = toView(rect).insetBy(dx: -0.5, dy: -0.5)
+        } else {
+            // Strokes: dashed box around the drawn line, a little padded.
+            box = toView(a.pathBounds.insetBy(dx: -a.width / 2, dy: -a.width / 2)).insetBy(dx: -4, dy: -4)
+        }
+        let outline = NSBezierPath(rect: box)
         outline.lineWidth = 1
         outline.setLineDash([4, 3], count: 2, phase: 0)
         NSColor.controlAccentColor.withAlphaComponent(0.8).setStroke()
         outline.stroke()
-        drawHandles(around: v)
+        if let rect = a.rect { drawHandles(around: toView(rect)) }
     }
 
     private func drawRegionOverlay() {
@@ -226,17 +231,19 @@ final class CanvasView: NSView {
         return handle(at: p, around: toView(rect))
     }
 
-    /// Topmost rectangle whose border is under the point (view coords).
-    private func rectangleIndex(at p: NSPoint) -> Int? {
-        for i in annotations.indices.reversed() {
-            guard let rect = annotations[i].rect else { continue }
-            let v = toView(rect)
-            let slop = annotations[i].width / pixelsPerViewPoint / 2 + Self.hitSlop
-            if v.insetBy(dx: -slop, dy: -slop).contains(p) && !v.insetBy(dx: slop, dy: slop).contains(p) {
-                return i
-            }
-        }
-        return nil
+    /// Topmost annotation whose line (rectangle border or pencil stroke) is under the point (view coords).
+    private func annotationIndex(at p: NSPoint) -> Int? {
+        guard imageRect.contains(p) else { return nil }
+        let ip = toImage(p)
+        let tolerance = Self.hitSlop * pixelsPerViewPoint
+        return annotations.indices.reversed().first { annotations[$0].hitTest(ip, tolerance: tolerance) }
+    }
+
+    /// Delta clamped so the annotation's geometry stays inside the full image.
+    private func clampedDelta(for a: Annotation, dx: CGFloat, dy: CGFloat) -> CGPoint {
+        let b = a.pathBounds, limit = fullBounds
+        return CGPoint(x: min(max(dx, limit.minX - b.minX), limit.maxX - b.maxX),
+                       y: min(max(dy, limit.minY - b.minY), limit.maxY - b.maxY))
     }
 
     /// Applies a handle drag of (dx, dy) image pixels to `r`, clamped to `limit`.
@@ -290,9 +297,9 @@ final class CanvasView: NSView {
             let v = toView(pendingCrop)
             if let h = handle(at: p, around: v) { return resizeCursor(h) }
             if v.contains(p) { return .openHand }
-        } else if tool == .rectangle {
+        } else {
             if let h = selectedHandle(at: p) { return resizeCursor(h) }
-            if rectangleIndex(at: p) != nil { return .openHand }
+            if annotationIndex(at: p) != nil { return .openHand }
         }
         return imageRect.contains(p) ? .crosshair : .arrow
     }
@@ -344,17 +351,15 @@ final class CanvasView: NSView {
             return
         }
 
-        if tool == .rectangle {
-            if let i = selectedIndex, let h = selectedHandle(at: viewPoint) {
-                editDrag = EditDrag(index: i, original: annotations[i], handle: h, startPoint: p)
-                return
-            }
-            if let i = rectangleIndex(at: viewPoint) {
-                selectedIndex = i
-                editDrag = EditDrag(index: i, original: annotations[i], handle: nil, startPoint: p)
-                NSCursor.closedHand.set()
-                return
-            }
+        if let i = selectedIndex, let h = selectedHandle(at: viewPoint) {
+            editDrag = EditDrag(index: i, original: annotations[i], handle: h, startPoint: p)
+            return
+        }
+        if let i = annotationIndex(at: viewPoint) {
+            selectedIndex = i
+            editDrag = EditDrag(index: i, original: annotations[i], handle: nil, startPoint: p)
+            NSCursor.closedHand.set()
+            return
         }
 
         selectedIndex = nil
@@ -407,7 +412,7 @@ final class CanvasView: NSView {
         if let drag = editDrag {
             editDrag = nil
             let edited = annotations[drag.index]
-            if edited.rect != drag.original.rect {
+            if edited.pathBounds != drag.original.pathBounds {
                 // Restore, then apply through the undo-registering path.
                 annotations[drag.index] = drag.original
                 replace(at: drag.index, with: edited, actionName: drag.handle == nil ? "Move" : "Resize")
@@ -430,17 +435,16 @@ final class CanvasView: NSView {
     }
 
     private func continueEdit(_ drag: EditDrag, to p: CGPoint, shift: Bool) {
-        guard var r = drag.original.rect else { return }
         let dx = p.x - drag.startPoint.x, dy = p.y - drag.startPoint.y
-        if let h = drag.handle {
-            r = resized(r, handle: h, dx: dx, dy: dy, within: fullBounds, square: shift, minSize: 2)
+        if let h = drag.handle, let r = drag.original.rect {
+            var a = drag.original
+            a.rect = resized(r, handle: h, dx: dx, dy: dy, within: fullBounds, square: shift, minSize: 2)
+            annotations[drag.index] = a
         } else {
-            r = clampedOrigin(r.offsetBy(dx: dx, dy: dy), within: fullBounds)
+            let d = clampedDelta(for: drag.original, dx: dx, dy: dy)
+            annotations[drag.index] = drag.original.offsetBy(dx: d.x, dy: d.y)
             NSCursor.closedHand.set()
         }
-        var a = annotations[drag.index]
-        a.rect = r
-        annotations[drag.index] = a
     }
 
     private func continueRegionDrag(_ drag: RegionDrag, viewPoint: NSPoint, shift: Bool) {
@@ -529,7 +533,7 @@ final class CanvasView: NSView {
 
     // MARK: Style
 
-    /// Sets the drawing color; also recolors the selected rectangle.
+    /// Sets the drawing color; also recolors the selected mark.
     func setColorIndex(_ i: Int) {
         colorIndex = i
         if let s = selectedIndex, annotations[s].color != currentColor {
@@ -540,7 +544,7 @@ final class CanvasView: NSView {
         delegate?.canvasDidChangeStyle(self)
     }
 
-    /// Sets the line width; also applies it to the selected rectangle.
+    /// Sets the line width; also applies it to the selected mark.
     func setWidthIndex(_ i: Int) {
         widthIndex = min(max(i, 0), Palette.widths.count - 1)
         if let s = selectedIndex, annotations[s].width != currentWidthPixels {
@@ -578,12 +582,12 @@ final class CanvasView: NSView {
             delete(nil)
             return
         }
-        if let s = selectedIndex, let r = annotations[s].rect, let arrow = arrowDelta(event) {
-            // Nudge selected rectangle: 1pt, or 10pt with Shift.
+        if let s = selectedIndex, let arrow = arrowDelta(event) {
+            // Nudge selection: 1pt, or 10pt with Shift.
             let step = (mods.contains(.shift) ? 10 : 1) * scale
-            var a = annotations[s]
-            a.rect = clampedOrigin(r.offsetBy(dx: arrow.x * step, dy: arrow.y * step), within: fullBounds)
-            replace(at: s, with: a, actionName: "Move")
+            let a = annotations[s]
+            let d = clampedDelta(for: a, dx: arrow.x * step, dy: arrow.y * step)
+            if d != .zero { replace(at: s, with: a.offsetBy(dx: d.x, dy: d.y), actionName: "Move") }
             return
         }
 
@@ -619,5 +623,25 @@ final class CanvasView: NSView {
         } else {
             delegate?.canvasRequestsClose(self)
         }
+    }
+}
+
+// MARK: - Debug support (used only by DebugSnapshot)
+
+extension CanvasView {
+    /// Sends a synthetic mouse down/drag/up from one image-pixel point to another.
+    func debugDrag(from a: CGPoint, to b: CGPoint) {
+        guard let window else { return }
+        func event(_ type: NSEvent.EventType, _ p: CGPoint) -> NSEvent {
+            let r = imageRect, k = visibleRegion.width / r.width
+            let v = NSPoint(x: r.minX + (p.x - visibleRegion.minX) / k, y: r.minY + (p.y - visibleRegion.minY) / k)
+            return NSEvent.mouseEvent(with: type, location: convert(v, to: nil), modifierFlags: [], timestamp: 0,
+                                      windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                                      clickCount: 1, pressure: 1)!
+        }
+        mouseDown(with: event(.leftMouseDown, a))
+        mouseDragged(with: event(.leftMouseDragged, CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)))
+        mouseDragged(with: event(.leftMouseDragged, b))
+        mouseUp(with: event(.leftMouseUp, b))
     }
 }

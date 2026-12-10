@@ -75,3 +75,25 @@ extension Annotation {
         }
     }
 }
+
+extension Annotation {
+    /// Bounding box of the geometry, ignoring line width.
+    var pathBounds: CGRect { path.boundingBoxOfPath }
+
+    /// Whether `p` (image pixels) is on the drawn line, within `tolerance` pixels.
+    func hitTest(_ p: CGPoint, tolerance: CGFloat) -> Bool {
+        path.copy(strokingWithWidth: width + 2 * tolerance, lineCap: .round, lineJoin: .round, miterLimit: 10)
+            .contains(p)
+    }
+
+    func offsetBy(dx: CGFloat, dy: CGFloat) -> Annotation {
+        var a = self
+        switch kind {
+        case let .rect(from, to):
+            a.kind = .rect(from: CGPoint(x: from.x + dx, y: from.y + dy), to: CGPoint(x: to.x + dx, y: to.y + dy))
+        case let .stroke(points):
+            a.kind = .stroke(points.map { CGPoint(x: $0.x + dx, y: $0.y + dy) })
+        }
+        return a
+    }
+}

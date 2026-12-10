@@ -16,6 +16,14 @@ enum DebugSnapshot {
                                                   windowNumber: window.windowNumber, context: nil, characters: "c",
                                                   charactersIgnoringModifiers: "c", isARepeat: false, keyCode: 8)!)
         }
+        if ProcessInfo.processInfo.environment["READSNAPPER_DEBUG_STROKE"] != nil,
+           let canvas = window.firstResponder as? CanvasView {
+            // Draw a rectangle, then a pencil stroke, then grab the stroke by its line and move it.
+            canvas.debugDrag(from: CGPoint(x: 500, y: 350), to: CGPoint(x: 900, y: 600))
+            canvas.tool = .pencil
+            canvas.debugDrag(from: CGPoint(x: 600, y: 750), to: CGPoint(x: 1200, y: 800))
+            canvas.debugDrag(from: CGPoint(x: 900, y: 775), to: CGPoint(x: 950, y: 600))
+        }
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(1.5))
             do {

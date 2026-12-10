@@ -42,11 +42,11 @@ Recording*, then quit and reopen it.
 | Editor | 1–6 | Red, Yellow, Green, Blue, Black, White |
 | Editor | [ / ] | Thinner / thicker line |
 | Editor | Shift-drag | Square rectangle |
-| Editor | click a rectangle's border | Select it (handles appear) |
-| Editor | drag border / handle | Move / resize the selected rectangle (Shift on a corner = square) |
-| Editor | ← → ↑ ↓ (Shift = 10pt) | Nudge the selected rectangle |
-| Editor | color / width / 1–6 / [ ] | Restyle the selected rectangle |
-| Editor | Delete | Delete the selected rectangle |
+| Editor | click a rectangle's border or a pencil line | Select it (any tool) |
+| Editor | drag the mark / a handle | Move it / resize a rectangle (Shift on a corner = square) |
+| Editor | ← → ↑ ↓ (Shift = 10pt) | Nudge the selection |
+| Editor | color / width / 1–6 / [ ] | Restyle the selection |
+| Editor | Delete | Delete the selection |
 | Editor | Esc | Deselect (press again to close) |
 | Editor | C or the crop button | Adjust Region: show the whole frozen screen and drag the region's edges, handles or body, or draw a new region |
 | Adjusting | Return / double-click / C | Apply the new region (undo with ⌘Z) |
