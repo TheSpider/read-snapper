@@ -3,8 +3,9 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
+    private var captureItem: NSMenuItem?
     private let capture = CaptureController()
     private var editors: [EditorWindowController] = []
     private var settingsWindow: NSWindow?
@@ -17,7 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.image = NSImage(systemSymbolName: "camera.viewfinder",
                                            accessibilityDescription: "ReadSnapper")
         let menu = NSMenu()
-        menu.addItem(withTitle: "Capture Region", action: #selector(captureFromMenu), keyEquivalent: "")
+        captureItem = menu.addItem(withTitle: "Capture Region", action: #selector(captureFromMenu), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(withTitle: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
         menu.addItem(withTitle: "About ReadSnapper", action: #selector(showAbout), keyEquivalent: "")
@@ -26,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         for item in menu.items where item.action != #selector(NSApplication.terminate(_:)) {
             item.target = self
         }
+        menu.delegate = self
         statusItem.menu = menu
 
         capture.onCapture = { [weak self] result, scale, screen in
@@ -47,6 +49,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         showSettings()
         return false
+    }
+
+    /// Show the current capture shortcut next to "Capture Region" each time the menu opens.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard let item = captureItem else { return }
+        if let shortcut = HotkeyManager.shared.shortcut {
+            item.keyEquivalent = shortcut.menuKeyEquivalent
+            item.keyEquivalentModifierMask = shortcut.modifierFlags
+        } else {
+            item.keyEquivalent = ""
+            item.keyEquivalentModifierMask = []
+        }
     }
 
     @objc private func captureFromMenu() {

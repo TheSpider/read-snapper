@@ -65,6 +65,42 @@ struct Shortcut: Codable, Equatable {
     ]
 }
 
+extension Shortcut {
+    var modifierFlags: NSEvent.ModifierFlags {
+        var flags: NSEvent.ModifierFlags = []
+        if carbonModifiers & UInt32(cmdKey) != 0 { flags.insert(.command) }
+        if carbonModifiers & UInt32(shiftKey) != 0 { flags.insert(.shift) }
+        if carbonModifiers & UInt32(optionKey) != 0 { flags.insert(.option) }
+        if carbonModifiers & UInt32(controlKey) != 0 { flags.insert(.control) }
+        return flags
+    }
+
+    /// The string NSMenuItem needs to display this key as a shortcut.
+    var menuKeyEquivalent: String {
+        func fn(_ code: Int) -> String { String(UnicodeScalar(UInt16(code)).map(Character.init) ?? " ") }
+        let functionKeys = [kVK_F1, kVK_F2, kVK_F3, kVK_F4, kVK_F5, kVK_F6, kVK_F7, kVK_F8, kVK_F9, kVK_F10,
+                            kVK_F11, kVK_F12, kVK_F13, kVK_F14, kVK_F15, kVK_F16, kVK_F17, kVK_F18, kVK_F19, kVK_F20]
+        let code = Int(keyCode)
+        if let n = functionKeys.firstIndex(of: code) { return fn(NSF1FunctionKey + n) }
+        switch code {
+        case kVK_Space: return " "
+        case kVK_Return: return "\r"
+        case kVK_Tab: return "\t"
+        case kVK_Delete: return "\u{8}"
+        case kVK_ForwardDelete: return fn(NSDeleteFunctionKey)
+        case kVK_LeftArrow: return fn(NSLeftArrowFunctionKey)
+        case kVK_RightArrow: return fn(NSRightArrowFunctionKey)
+        case kVK_UpArrow: return fn(NSUpArrowFunctionKey)
+        case kVK_DownArrow: return fn(NSDownArrowFunctionKey)
+        case kVK_Home: return fn(NSHomeFunctionKey)
+        case kVK_End: return fn(NSEndFunctionKey)
+        case kVK_PageUp: return fn(NSPageUpFunctionKey)
+        case kVK_PageDown: return fn(NSPageDownFunctionKey)
+        default: return keyName.lowercased()
+        }
+    }
+}
+
 /// Registers one global hotkey through Carbon. No Accessibility permission needed.
 @MainActor
 final class HotkeyManager {
