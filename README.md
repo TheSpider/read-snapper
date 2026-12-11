@@ -1,6 +1,6 @@
 # ReadSnapper
 
-A tiny, fast screenshot tool for macOS (Apple Silicon). It covers the few things
+A tiny, fast screenshot tool for macOS. It covers the few things
 you actually use from big screenshot suites, and nothing else:
 
 - **Global hotkey** (default **⇧⌘2**) to capture a region.
@@ -12,12 +12,26 @@ you actually use from big screenshot suites, and nothing else:
 Native Swift/AppKit with ScreenCaptureKit and no third-party dependencies.
 It lives in the menu bar and uses no CPU when idle.
 
-## Install (build from source)
+## Install
 
-Requires macOS 14+ on Apple Silicon and Xcode (or the Command Line Tools).
+1. Download **ReadSnapper-x.y.z.dmg** from the [latest release](https://github.com/TheSpider/read-snapper/releases/latest).
+2. Open it and drag **ReadSnapper** onto **Applications**.
+3. Launch ReadSnapper. A viewfinder icon appears in the menu bar at the top right of the screen.
+4. Press **⇧⌘2**. The first time, macOS asks for **Screen Recording** permission. Enable
+   ReadSnapper in *System Settings → Privacy & Security → Screen & System Audio Recording*,
+   then quit and reopen it.
+
+ReadSnapper runs on macOS 14+ on both Apple Silicon and Intel Macs. It is signed with a
+Developer ID and notarized by Apple, so it opens without security warnings.
+
+To launch it at login, turn on **Launch at login** in Settings.
+
+## Build from source
+
+Requires macOS 14+ and Xcode (or the Command Line Tools).
 
 ```sh
-git clone <this repo> && cd readsnapper
+git clone https://github.com/TheSpider/read-snapper.git && cd read-snapper
 make cert      # one time: creates a local "ReadSnapper Dev" signing cert
 make install   # builds, signs, copies to /Applications, launches
 ```
@@ -26,10 +40,6 @@ make install   # builds, signs, copies to /Applications, launches
 app's signature. With a stable local certificate you grant the permission once,
 and it survives rebuilds. Without it, `make` falls back to ad-hoc signing, and
 you'd have to re-grant the permission after every build.
-
-On first capture macOS asks for **Screen Recording** permission. Enable
-ReadSnapper in *System Settings → Privacy & Security → Screen & System Audio
-Recording*, then quit and reopen it.
 
 ## Using it
 
@@ -78,6 +88,12 @@ Then, for each release (bump `CFBundleShortVersionString` in `Resources/Info.pli
 
 ```sh
 make notarize   # universal build → Developer ID sign (hardened runtime) → DMG → notarize → staple
+```
+
+Then add the version to `CHANGELOG.md`, commit, and publish it:
+
+```sh
+make publish    # tags vX.Y.Z, pushes the tag, creates a GitHub Release with the DMG and changelog notes
 ```
 
 The result is `build/ReadSnapper-<version>.dmg`. It opens on any Mac (Apple Silicon or Intel, macOS 14+) without Gatekeeper warnings.

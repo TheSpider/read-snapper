@@ -15,7 +15,7 @@ SIGN_ID ?= $(shell security find-identity -v -p codesigning | grep -m1 -o '"Deve
 # notarytool keychain profile (create once with `xcrun notarytool store-credentials ReadSnapper ...`).
 NOTARY_PROFILE ?= ReadSnapper
 
-.PHONY: all build app run install release dmg notarize cert icon clean
+.PHONY: all build app run install release dmg notarize notes publish cert icon clean
 
 all: app
 
@@ -84,3 +84,21 @@ define bundle
 	cp Resources/Info.plist "$(APP)/Contents/Info.plist"
 	cp Resources/AppIcon.icns "$(APP)/Contents/Resources/"
 endef
+
+# ---------- Publishing (requires the GitHub CLI, `gh`) ----------
+
+TAG := v$(VERSION)
+
+# Extracts this version's section from CHANGELOG.md as release notes.
+notes:
+	@awk '/^## \[$(VERSION)\]/{f=1;next} /^## \[/{f=0} /^\[.*\]: /{f=0} f' CHANGELOG.md
+
+publish:
+	@test -f "$(DMG)" || { echo "$(DMG) not found; run 'make notarize' first."; exit 1; }
+	@xcrun stapler validate "$(DMG)" >/dev/null || { echo "$(DMG) is not notarized; run 'make notarize'."; exit 1; }
+	@grep -q '^## \[$(VERSION)\]' CHANGELOG.md || { echo "Add a [$(VERSION)] section to CHANGELOG.md first."; exit 1; }
+	@test -z "$$(git status --porcelain)" || { echo "Commit your changes first."; exit 1; }
+	git tag -a "$(TAG)" -m "ReadSnapper $(VERSION)"
+	git push origin "$(TAG)"
+	$(MAKE) -s notes > "$(BUILD_DIR)/release-notes.md"
+	gh release create "$(TAG)" "$(DMG)" --title "ReadSnapper $(VERSION)" --notes-file "$(BUILD_DIR)/release-notes.md"
